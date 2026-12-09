@@ -13,14 +13,16 @@ SPEC_FILE="$PLUGIN_DIR/dotfiles.lua"
 
 
 
-if ! command -v git >/dev/null 2>&1 ||
-   ! command -v nvim >/dev/null 2>&1 ||
-   ! command -v cp >/dev/null 2>&1; then
-    printf "Algumas dependências estão ausentes. Deseja tentar instalá-las? [y/N] "
-    read -r answer
+MISSING=""
+command -v git >/dev/null 2>&1 || MISSING="$MISSING git"
+command -v nvim >/dev/null 2>&1 || MISSING="$MISSING neovim"
 
+if [ -n "$MISSING" ]; then
+    printf "Dependências ausentes:%s\n" "$MISSING"
+    printf "Deseja instalá-las? [y/N] "
+    read -r answer
     case "$answer" in
-        y|Y|yes|YES) echo "Autorização recebida." ;;
+        y|Y|yes|YES) ;;
         *) echo "Instalação cancelada."; exit 1 ;;
     esac
 fi
@@ -37,3 +39,45 @@ else
 fi
 
 echo "Gerenciador detectado: $PKG_MANAGER"
+
+if [ -n "$MISSING" ]; then
+    run_privileged() {
+        if [ "$(id -u)" -eq 0 ]; then
+            "$@"
+        elif command -v sudo >/dev/null 2>&1; then
+            sudo "$@"
+        elif command -v doas >/dev/null 2>&1; then
+            doas "$@"
+        else
+            echo "É necessário acesso administrativo." >&2
+            exit 1
+        fi
+    }
+
+    case "$PKG_MANAGER" in
+        apk) run_privileged apk add $MISSING ;;
+        apt-get)
+            run_privileged apt-get update
+            run_privileged apt-get install -y $MISSING
+            ;;
+        pacman) run_privileged pacman -Sy --needed --noconfirm $MISSING ;;
+    esac
+fi
+
+for cmd in git nvim cp; do
+    command -v "$cmd" >/dev/null 2>&1 || {
+        echo "Dependência não encontrada: $cmd" >&2
+        exit 1
+    }
+done
+
+if [ -e "$INSTALL_DIR" ] || [ -e "$SPEC_FILE" ]; then
+    echo "Instalação existente detectada. Nada foi sobrescrito." >&2
+    exit 1
+fi
+
+mkdir -p "$DATA_DIR" "$PLUGIN_DIR" "$INSTALL_DIR"
+cp -R "$PROJECT_DIR/lua/." "$INSTALL_DIR/"
+
+printf "%s\n" "return {" "    dir = \"$INSTALL_DIR\"," "    name = \"dotfiles.nvim\"," "    lazy = false," "    config = function()" "        require(\"dotfiles\").setup()" "    end," "}" > "$SPEC_FILE"
+echo "dotfiles.nvim instalado com sucesso!"
