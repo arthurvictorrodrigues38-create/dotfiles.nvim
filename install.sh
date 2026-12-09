@@ -2,6 +2,31 @@
 
 set -eu
 
+VERSION="0.2.0"
+
+INSTALL_LAZYVIM=0
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        -h|--help)
+            printf "dotfiles.nvim %s\nUso: install.sh [opções]\n  -h, --help          Mostra esta ajuda\n  -v, --version       Mostra a versão\n  --install-lazyvim   Instala o LazyVim Starter\n" "$VERSION"
+            exit 0
+            ;;
+        -v|--version)
+            echo "dotfiles.nvim $VERSION"
+            exit 0
+            ;;
+        --install-lazyvim)
+            INSTALL_LAZYVIM=1
+            ;;
+        *)
+            echo "Opção desconhecida: $1" >&2
+            exit 1
+            ;;
+    esac
+    shift
+done
+
 PROJECT_DIR=$(CDPATH= cd "$(dirname "$0")" && pwd)
 
 DATA_DIR="${XDG_DATA_HOME:-"$HOME/.local/share"}"
@@ -10,6 +35,12 @@ INSTALL_DIR="$DATA_DIR/dotfiles.nvim"
 CONFIG_DIR="${XDG_CONFIG_HOME:-"$HOME/.config"}/nvim"
 PLUGIN_DIR="$CONFIG_DIR/lua/plugins"
 SPEC_FILE="$PLUGIN_DIR/dotfiles.lua"
+
+if [ "$INSTALL_LAZYVIM" -eq 1 ] && [ -e "$CONFIG_DIR" ]; then
+    echo "Configuração do Neovim já existe: $CONFIG_DIR" >&2
+    echo "Faça backup antes de instalar o LazyVim." >&2
+    exit 1
+fi
 
 
 
@@ -76,8 +107,14 @@ if [ -e "$INSTALL_DIR" ] || [ -e "$SPEC_FILE" ]; then
     exit 1
 fi
 
-mkdir -p "$DATA_DIR" "$PLUGIN_DIR" "$INSTALL_DIR"
-cp -R "$PROJECT_DIR/lua/." "$INSTALL_DIR/"
+if [ "$INSTALL_LAZYVIM" -eq 1 ]; then
+    echo "Instalando LazyVim Starter..."
+    mkdir -p "$(dirname "$CONFIG_DIR")"
+    git clone https://github.com/LazyVim/starter "$CONFIG_DIR"
+fi
+
+mkdir -p "$DATA_DIR" "$PLUGIN_DIR" "$INSTALL_DIR/lua"
+cp -R "$PROJECT_DIR/lua/." "$INSTALL_DIR/lua/"
 
 printf "%s\n" "return {" "    dir = \"$INSTALL_DIR\"," "    name = \"dotfiles.nvim\"," "    lazy = false," "    config = function()" "        require(\"dotfiles\").setup()" "    end," "}" > "$SPEC_FILE"
 echo "dotfiles.nvim instalado com sucesso!"
