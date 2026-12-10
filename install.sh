@@ -5,11 +5,15 @@ set -eu
 VERSION="0.2.0"
 
 INSTALL_LAZYVIM=0
+YES=0
 
 while [ "$#" -gt 0 ]; do
     case "$1" in
+        -y|--yes)
+            YES=1
+            ;;
         -h|--help)
-            printf "dotfiles.nvim %s\nUso: install.sh [opções]\n  -h, --help          Mostra esta ajuda\n  -v, --version       Mostra a versão\n  --install-lazyvim   Instala o LazyVim Starter\n" "$VERSION"
+            printf "dotfiles.nvim %s\nUso: install.sh [opções]\n  -h, --help          Mostra esta ajuda\n  -v, --version       Mostra a versão\n  -y, --yes           Instala dependências sem perguntar\n  --install-lazyvim   Instala o LazyVim Starter\n" "$VERSION"
             exit 0
             ;;
         -v|--version)
@@ -47,8 +51,9 @@ fi
 MISSING=""
 command -v git >/dev/null 2>&1 || MISSING="$MISSING git"
 command -v nvim >/dev/null 2>&1 || MISSING="$MISSING neovim"
+command -v awk >/dev/null 2>&1 || MISSING="$MISSING gawk"
 
-if [ -n "$MISSING" ]; then
+if [ -n "$MISSING" ] && [ "$YES" -ne 1 ]; then
     printf "Dependências ausentes:%s\n" "$MISSING"
     printf "Deseja instalá-las? [y/N] "
     read -r answer
@@ -95,12 +100,18 @@ if [ -n "$MISSING" ]; then
     esac
 fi
 
-for cmd in git nvim cp; do
+for cmd in git nvim cp awk; do
     command -v "$cmd" >/dev/null 2>&1 || {
         echo "Dependência não encontrada: $cmd" >&2
         exit 1
     }
 done
+. "$PROJECT_DIR/lib/version.sh"
+if ! dotfiles_nvim_version_supported "$(nvim --version | head -n 1)"; then
+    echo "Neovim incompatível. Versão mínima exigida: 0.11.2." >&2
+    exit 1
+fi
+
 
 if [ -e "$INSTALL_DIR" ] || [ -e "$SPEC_FILE" ]; then
     echo "Instalação existente detectada. Nada foi sobrescrito." >&2
