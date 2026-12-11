@@ -55,6 +55,10 @@ function M.open()
         require("dotfiles.modules.system").open_menu()
     end, { buffer = buf, nowait = true })
 
+    vim.keymap.set("n", "b", function()
+        vim.api.nvim_win_close(win, true)
+        require("dotfiles.modules.backup").open_browser()
+    end, { buffer = buf, nowait = true })
     return buf, win
 end
 
